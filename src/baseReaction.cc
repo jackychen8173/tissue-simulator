@@ -33,6 +33,7 @@
 #include "membraneCycling.h"
 #include "membraneCyclingAll.h"
 #include "network.h"
+#include "patpd.h"
 #include "pressure2D.h"
 #include "sisterVertex.h"
 #include "transport.h"
@@ -438,6 +439,8 @@ BaseReaction::createReaction(std::vector<double> &paraValue,
         return new DiffusionActiveTransportCell(paraValue, indValue);
     else if (idValue == "PINSaturatingTransport")
         return new PINSaturatingTransport(paraValue, indValue);
+    else if (idValue == "VirtualLeaf::PATPD")
+        return new VirtualLeaf::PATPD(paraValue, indValue);
     else if (idValue == "ActiveTransportCellEffluxMM")
         return new ActiveTransportCellEffluxMM(paraValue, indValue);
     else if (idValue == "ActiveTransportWall")

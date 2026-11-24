@@ -396,6 +396,23 @@ where `f(x) = K*x / (K + x)` and flux is the signed flux saved by `PINSaturating
 
 ---
 
+## VirtualLeaf::PATPD
+
+The whole VirtualLeaf PATPD model (auxin, PIN and plasmodesmata) in one reaction. It is a line-by-line port of the professor's VirtualLeaf plugin `src/Models/PATPD/PATPD.cpp`, with the same parameter names and order as the VirtualLeaf parameter dialog.
+
+**Source:** [src/patpd.h](src/patpd.h) · [src/patpd.cc](src/patpd.cc) · factory: [src/baseReaction.cc](src/baseReaction.cc) · example: [examples/tutorials/patpd_virtualleaf](examples/tutorials/patpd_virtualleaf/README.md)
+
+**How it differs from the separate classes above:**
+
+- PD and PIN flow are added **with direction** before taking the size: `phi = |D·Dij·(Ai−Aj) + PIN_ij − PIN_ji|`. `DiffusionConductiveSimple` uses `|PD| + |PIN|`.
+- PIN placed along the flow (WTF) uses the same net PD + PIN flow, only when it points out of the cell. `UTGWTF` uses PIN flow only.
+- Boundary cells (touching the outside) make auxin from the precursor Z. T is divided by c on boundary-to-interior walls. Walls between two boundary cells of different type are frozen.
+- PD stop changing once Dij reaches `k2_ceiling` (VirtualLeaf's k[2]).
+
+Full equations and parameter list: [examples/tutorials/patpd_virtualleaf/README.md](examples/tutorials/patpd_virtualleaf/README.md) and the header comment in [src/patpd.h](src/patpd.h).
+
+---
+
 ## References
 
 - Jonsson H, Heisler M, Shapiro B, Meyerowitz E, Mjolsness E (2006). An auxin-driven polarized transport model for phyllotaxis. *PNAS* 103:1633–1638.
