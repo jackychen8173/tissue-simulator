@@ -1,0 +1,76 @@
+# Settings for the VirtualLeaf PATPD run. Edit a value here, then run:
+#
+#   bash run.sh <name>                       # one run with these settings
+#   bash run.sh <name> aux1decay=0.05        # one run, changing a setting just for this run
+#   bash sweep.sh <name> aux1decay=0.5,0.1,0.01   # one run per value
+#   python3 generate_patpd.py --show         # list every setting and its value
+#
+# Model parameter names match the VirtualLeaf parameter dialog. The defaults are the
+# VirtualLeaf values (same as data/leaves/Monocots/size1_v3_PATPD.xml).
+
+[run]
+t_end = 3000           # simulated time units
+n_print = 150          # frames written to vtk/ (t_end / n_print time units apart)
+step = 0.5             # RK5 starting step size
+tolerance = 1e-4       # RK5 error tolerance
+
+[tissue]
+rows = 40              # rows of cells; row 0 is the leaf base, the top row holds the sources
+cols = 12              # columns of cells
+n_sources = 5          # source clusters spread evenly along the top row
+source_width = 1       # columns per source cluster
+# Z at t = 0 for each source cluster, left to right (needs n_sources values).
+# Z rises at aux_cons per time unit and a source makes auxin once Z > f,
+# so with aux_cons = 1e-4: 0 = on at once, -0.05 = on at t = 500, -0.1 = on at t = 1000.
+zone_z = [-0.1, -0.05, 0.0, -0.05, -0.1]
+z_off = -10.0          # Z of every other boundary cell (VirtualLeaf's "inactive" value)
+sink_base = true       # base row is the sink (VirtualLeaf sink formula); false = no sink
+growth = false         # true adds this repo's mechanical growth and division (see [growth])
+
+[transport]            # VirtualLeaf: "Auxin transport and PIN1 dynamics"
+D = 0.8                # PD diffusion, D[0]
+transport = 1.0        # PIN pump strength T
+c = 1.2                # T is divided by c on boundary-to-interior walls
+ka = 1.0               # pump saturation
+leaf_tip_source = 0.01         # auxin added in sink cells
+sam_auxin_breakdown = 100.0    # auxin removal in sink cells
+pin_breakdown_internal = 100.0 # PIN removal in sink cells
+
+[pd]                   # plasmodesmata: dDij/dt = van3prod*phi^2 + van3autokat*|phi| + van3sat + sam_auxin*mean(A) - k2van3*Dij
+van3prod = 1e-4        # alpha: opening by flow squared
+van3autokat = 0.0      # opening by |flow|
+van3sat = 0.03         # beta: constant opening
+sam_auxin = 0.0        # opening by mean auxin of the two cells
+k2van3 = 0.05          # gamma: closing
+k2_ceiling = 100.0     # k[2]: PD stop changing once Dij reaches this
+
+[auxin]
+aux1prod = 30.0        # production in source cells: aux1prod * Z (when Z > f)
+aux1prodmeso = 0.0     # production in interior cells
+aux1decay = 0.5        # breakdown everywhere
+aux_cons = 1e-4        # Z rise per time unit in boundary cells
+f = 0.0                # Z threshold for auxin production
+
+[pin]
+pin_prod = 0.005       # PIN made in the cell, per unit auxin
+pin_breakdown = 0.01   # PIN broken down in the cell
+k1 = 0.004             # PIN placed toward the neighbour with more auxin (UTG): rate
+r = 100.0              # UTG receptor maximum
+kr = 100.0             # UTG receptor half-saturation
+km = 1.0               # UTG PIN half-saturation
+kap = 1.0              # PIN placed along the flow (WTF): PIN half-saturation
+e = 5e-5               # WTF flow-squared term
+d = 0.004              # WTF flow term
+k2 = 0.004             # PIN taken off the wall
+k3 = 0.0               # k[3]: constant PIN placement
+
+[options]
+abs_mode = 0           # 0 = real |phi|; 1 = whole-number |phi| (|phi| < 1 counts as 0)
+
+[growth]               # only used when tissue.growth = true; rates were tuned for the old model
+k_growth_x = 0.001
+k_growth_y = 0.004
+k_growth_wall = 0.048
+K_spring = 0.01
+K_adh = 1.0
+V_threshold = 1.5

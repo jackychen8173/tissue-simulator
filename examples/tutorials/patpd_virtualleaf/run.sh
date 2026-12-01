@@ -1,34 +1,53 @@
 #!/bin/bash
-# Usage:  bash run.sh <results_folder_name>
-# Example: bash run.sh vl_params_t3000
+# One simulation run, in its own folder under results/.
 #
-# Regenerates the input files, runs the simulator, then copies the vtk output and
-# the generator script into results/<name>/ so every run is self-documented.
+# Usage:   bash run.sh <name> [setting=value ...]
+# Examples:
+#   bash run.sh baseline                      # params.toml as it is
+#   bash run.sh slow_decay aux1decay=0.05     # change a setting for this run only
+#   bash run.sh small rows=10 t_end=500       # any setting in params.toml can be changed
+#
+# Everything for the run goes in results/<name>/: the .init/.model/.solver files,
+# params_used.toml (the exact settings), run.log, and the VTK frames with tissue.pvd
+# (open that in ParaView). Each run has its own folder, so runs never overwrite each
+# other and several can run at the same time.
 
-set -e
+set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$SCRIPT_DIR"
+SIMULATOR="$SCRIPT_DIR/../../../bin/simulator"
 
-if [ -z "$1" ]; then
-    echo "Usage: bash run.sh <results_folder_name>"
+if [ $# -lt 1 ] || [[ "$1" == *=* ]]; then
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+fi
+NAME="$1"; shift
+RUN_DIR="$SCRIPT_DIR/results/$NAME"
+
+if [ ! -x "$SIMULATOR" ]; then
+    echo "Simulator not found at $SIMULATOR. Build it first: cd src && make" >&2
+    exit 1
+fi
+if [ -e "$RUN_DIR" ]; then
+    echo "results/$NAME already exists. Pick another name or delete that folder." >&2
     exit 1
 fi
 
-RESULTS="results/$1"
+echo "=== Writing input files to results/$NAME ==="
+if ! python3 "$SCRIPT_DIR/generate_patpd.py" --outdir "$RUN_DIR" "$@"; then
+    rm -rf "$RUN_DIR"
+    exit 1
+fi
+cp "$SCRIPT_DIR/generate_patpd.py" "$RUN_DIR/generate_patpd.py.snapshot"
 
-echo "=== Regenerating input files ==="
-python3 generate_patpd.py
-
-echo "=== Running simulator ==="
-rm -rf vtk
+echo "=== Running simulator (log: results/$NAME/run.log) ==="
+cd "$RUN_DIR"
 mkdir -p vtk
-../../../bin/simulator patpd_leaf.model patpd_leaf.init patpd_leaf.solver
+START=$(date +%s)
+"$SIMULATOR" patpd_leaf.model patpd_leaf.init patpd_leaf.solver > run.log 2>&1 || {
+    echo "Simulator failed. Last lines of results/$NAME/run.log:" >&2
+    tail -n 15 run.log >&2
+    exit 1
+}
+mv vtk/* . && rmdir vtk
 
-echo "=== Saving results to $RESULTS ==="
-mkdir -p "$RESULTS"
-cp vtk/*.vtu vtk/tissue.pvd "$RESULTS/"
-cp generate_patpd.py "$RESULTS/generate_patpd.py.snapshot"
-cp patpd_leaf.model patpd_leaf.solver "$RESULTS/"
-
-echo "=== Done. Results saved to $RESULTS ==="
-echo "    Open $RESULTS/tissue.pvd in ParaView."
+echo "=== Done in $(( $(date +%s) - START )) s. Open results/$NAME/tissue.pvd in ParaView. ==="

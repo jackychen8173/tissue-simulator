@@ -4,17 +4,26 @@ This folder runs the professor's VirtualLeaf **PATPD** model (PIN + plasmodesmat
 
 The equations come straight from `VirtualLeaf2021-main/src/Models/PATPD/PATPD.cpp` and are implemented as one reaction, `VirtualLeaf::PATPD` ([src/patpd.h](../../../src/patpd.h), [src/patpd.cc](../../../src/patpd.cc)). Parameter names and values match the VirtualLeaf parameter dialog (and `data/leaves/Monocots/size1_v3_PATPD.xml`). The older model in `../semicircle_leaf2` is unchanged.
 
-## Run
+## Run and tune
 
-From WSL:
+Every setting (model parameters, tissue size, sources, run length) is in **`params.toml`**, with a comment on each. Run from WSL in this folder:
 
 ```bash
-bash run.sh <results_folder_name>
+bash run.sh baseline                         # one run with params.toml as it is
+bash run.sh slow_decay aux1decay=0.05        # change settings for this run only
+bash run.sh small rows=10 t_end=500          # any setting in params.toml works
+bash sweep.sh decay aux1decay=0.5,0.1,0.05   # one run per value, one after another
+bash sweep.sh -j decay aux1decay=0.5,0.1,0.05   # the same, all at once
+python3 generate_patpd.py --show aux1decay=0.05 # print every setting, write nothing
 ```
 
-This regenerates `patpd_leaf.init/.model/.solver` from `generate_patpd.py`, runs the simulator, and copies the output to `results/<name>/`. Open `tissue.pvd` in ParaView.
+Each run gets its own folder, `results/<name>/`, holding the input files, `params_used.toml` (the exact settings, with any command-line changes listed at the top), `run.log`, and the VTK frames. Open `tissue.pvd` in ParaView. `run.sh` refuses a name that already exists, so earlier runs are never overwritten. Sweep folders are named `<name>_<setting>-<value>`.
 
-A run to t = 3000 takes about 9 minutes. Time steps are small because the sink removes auxin at rate 100.
+Settings can be named alone (`aux1decay`) or with their section (`auxin.aux1decay`). Values use TOML syntax: `0.05`, `1e-3`, `true`, `zone_z=[0,0,0,0,0]`. A misspelt name or a wrong type stops before anything runs.
+
+`python3 generate_patpd.py` with no folder writes `patpd_leaf.init/.model/.solver` here, for running the simulator by hand.
+
+A run to t = 3000 on the 40×12 tissue takes about 3 to 9 minutes. Time steps are small because the sink removes auxin at rate 100.
 
 ## What to look at in ParaView
 
