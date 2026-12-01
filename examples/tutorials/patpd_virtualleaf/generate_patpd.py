@@ -11,7 +11,9 @@ command line:
 A setting can be named alone (aux1decay) or with its section (auxin.aux1decay).
 Values use TOML syntax: 0.05, 1e-3, true, [0, 0, 0, 0, 0].
 
-VirtualLeaf PATPD model on the rectangular corn-leaf tissue.
+VirtualLeaf PATPD model on the rectangular corn-leaf tissue (tissue.shape = "rectangle") or
+the half-disc leaf of ../semicircle_leaf2 (tissue.shape = "semicircle"; see
+params_semicircle.toml).
 
 This folder mirrors the professor's VirtualLeaf plugin
 (VirtualLeaf2021-main/src/Models/PATPD/PATPD.cpp) as closely as this simulator allows.
@@ -109,6 +111,8 @@ def parse_value(text):
     try:
         return tomllib.loads(f"v = {text}")["v"]
     except tomllib.TOMLDecodeError:
+        if text.isidentifier():
+            return text   # a bare word such as shape=semicircle
         raise ValueError(f"can't read value {text!r} (use 0.05, 1e-3, true or [1, 2])")
 
 
@@ -132,6 +136,8 @@ def coerce(old, new, name):
         if not isinstance(new, list):
             raise ValueError(f"{name} must be a list like [0, -0.05, 0]")
         return [float(x) for x in new]
+    if isinstance(old, str) and not isinstance(new, str):
+        raise ValueError(f'{name} must be text in quotes, e.g. {name}="{old}"')
     return new
 
 
@@ -155,12 +161,19 @@ def apply_overrides(settings, overrides):
     return changed
 
 
+SHAPES = ("rectangle", "semicircle")
+
+
 def check(settings):
     t = settings["tissue"]
+    t.setdefault("shape", "rectangle")   # settings files from before shapes existed
+    if t["shape"] not in SHAPES:
+        raise ValueError(f"tissue.shape must be one of {', '.join(SHAPES)} (got {t['shape']!r})")
     if len(t["zone_z"]) != t["n_sources"]:
         raise ValueError(f"tissue.zone_z has {len(t['zone_z'])} values but n_sources = {t['n_sources']}")
     if t["n_sources"] * t["source_width"] > t["cols"]:
-        raise ValueError("the source clusters don't fit in the top row (n_sources * source_width > cols)")
+        raise ValueError("the source clusters don't fit in the top row / outer ring "
+                         "(n_sources * source_width > cols)")
     if t["rows"] < 2 or t["cols"] < 2:
         raise ValueError("the tissue needs at least 2 rows and 2 columns")
     r = settings["run"]
@@ -207,8 +220,7 @@ def create_rectangle(tissue, outputName, dx=1.0, dy=1.0):
     def cell_idx(r, c): return r * nCols + c
 
     nVerts = (nRows + 1) * (nCols + 1)
-    nCells = nRows * nCols
-    verts = [(x0 + i * dx, j * dy) for j in range(nRows + 1) for i in range(nCols + 1)]
+    verts =[(x0 + i * dx, j * dy) for j in range(nRows + 1) for i in range(nCols + 1)]
 
     walls = []
     for c in range(nCols):
@@ -226,20 +238,103 @@ def create_rectangle(tissue, outputName, dx=1.0, dy=1.0):
     for r in range(nRows):
         walls.append((-1, cell_idx(r, nCols - 1), vert_idx(nCols, r), vert_idx(nCols, r + 1)))
 
-    sources = source_ranges(nCols, tissue["n_sources"], tissue["source_width"])
-    col_to_cluster = {col: k for k, (s, e) in enumerate(sources) for col in range(s, e + 1)}
-    volume_init = dx * dy * 0.9
-    zone_z, z_off, sink_base = tissue["zone_z"], tissue["z_off"], tissue["sink_base"]
-
     def is_boundary(r, c):
         return r == 0 or r == nRows - 1 or c == 0 or c == nCols - 1
 
+    cells, sources = cell_values(tissue, nRows, nCols, is_boundary,
+                                 is_sink=lambda r, c: r == 0, volume_init=dx * dy * 0.9)
+    write_init(outputName, verts, walls, cells)
+    print(f"Written {outputName}: {nRows}x{nCols} cells, {len(walls)} walls, {nVerts} vertices")
+    print(f"  Source clusters (top row, cols): {sources}, Z at t=0: {tissue['zone_z']}")
+    print(f"  Sink: {'base row' if tissue['sink_base'] else 'none'}; growth: {'on' if tissue['growth'] else 'off'}")
+
+
+def create_semicircle(tissue, outputName, R_max=10.0):
+    """Half-disc leaf, the same geometry as ../semicircle_leaf2 (createSemicircle).
+
+    rows = rings from the flat base out to the arc, cols = cells around the arc.
+    The sources sit on the outer ring (the arc). The sink is every cell whose centre is
+    within half a ring of the flat base: ring 0 plus the cells along both straight
+    edges, as in the 2026-10-02 semicircle_ythresh run.
+    """
+    nRings, nCols = tissue["rows"], tissue["cols"]
+    radii = [R_max * (r + 1) / nRings for r in range(nRings)]
+    angles = [i * math.pi / nCols for i in range(nCols + 1)]
+
+    # Base vertices on a short flat segment at y = 0, then one arc of vertices per ring.
+    verts = [(-(radii[0] * 0.1) + i * (2 * radii[0] * 0.1 / nCols), 0.0) for i in range(nCols + 1)]
+    for R in radii:
+        verts += [(-R * math.cos(a), R * math.sin(a)) for a in angles]
+
+    def base_vert(i): return i
+    def arc_vert(r, i): return (r + 1) * (nCols + 1) + i
+    def cell_idx(r, c): return r * nCols + c
+    def inner_vert(r, i): return base_vert(i) if r == 0 else arc_vert(r - 1, i)
+
+    walls = []
+    for c in range(nCols):
+        walls.append((-1, cell_idx(0, c), base_vert(c), base_vert(c + 1)))
+    for r in range(nRings - 1):
+        for c in range(nCols):
+            walls.append((cell_idx(r, c), cell_idx(r + 1, c), arc_vert(r, c), arc_vert(r, c + 1)))
+    for c in range(nCols):
+        walls.append((-1, cell_idx(nRings - 1, c), arc_vert(nRings - 1, c), arc_vert(nRings - 1, c + 1)))
+    for r in range(nRings):
+        walls.append((-1, cell_idx(r, 0), inner_vert(r, 0), arc_vert(r, 0)))
+    for r in range(nRings):
+        for c in range(1, nCols):
+            walls.append((cell_idx(r, c - 1), cell_idx(r, c), inner_vert(r, c), arc_vert(r, c)))
+    for r in range(nRings):
+        walls.append((-1, cell_idx(r, nCols - 1), inner_vert(r, nCols), arc_vert(r, nCols)))
+
+    sink_y = radii[0] / 2.0 + 0.05
+
+    def centre_y(r, c):
+        mid_r = radii[r] / 2.0 if r == 0 else (radii[r - 1] + radii[r]) / 2.0
+        return mid_r * math.sin((c + 0.5) * math.pi / nCols)
+
+    def is_boundary(r, c):
+        return r == 0 or r == nRings - 1 or c == 0 or c == nCols - 1
+
+    cells, sources = cell_values(tissue, nRings, nCols, is_boundary,
+                                 is_sink=lambda r, c: centre_y(r, c) <= sink_y, volume_init=0.9)
+    write_init(outputName, verts, walls, cells)
+    n_sink = sum(1 for cell in cells if cell[0] == 2)
+    print(f"Written {outputName}: semicircle, {nRings} rings x {nCols} cells, "
+          f"{len(walls)} walls, {len(verts)} vertices")
+    print(f"  Source clusters (outer ring, cols): {sources}, Z at t=0: {tissue['zone_z']}")
+    print(f"  Sink: {f'{n_sink} cells within {sink_y:.2f} of the flat base' if tissue['sink_base'] else 'none'}; "
+          f"growth: {'on' if tissue['growth'] else 'off'}")
+
+
+def cell_values(tissue, nRows, nCols, is_boundary, is_sink, volume_init):
+    """(type, Z) per cell, row by row. The last row (or outer ring) holds the sources."""
+    sources = source_ranges(nCols, tissue["n_sources"], tissue["source_width"])
+    col_to_cluster = {col: k for k, (s, e) in enumerate(sources) for col in range(s, e + 1)}
+    zone_z, z_off = tissue["zone_z"], tissue["z_off"]
+    cells = []
+    for r in range(nRows):
+        for c in range(nCols):
+            is_source = (r == nRows - 1) and c in col_to_cluster
+            sink = tissue["sink_base"] and is_sink(r, c)
+            cell_type = 1 if is_source else (2 if sink else 0)
+            if is_source:
+                z = zone_z[col_to_cluster[c]]
+            elif is_boundary(r, c):
+                z = z_off
+            else:
+                z = 0.0   # interior cells: Z is not used
+            cells.append((cell_type, z, volume_init))
+    return cells, sources
+
+
+def write_init(outputName, verts, walls, cells):
     with open(outputName, "w", encoding="utf-8", newline="\n") as f:
-        f.write(f"{nCells} {len(walls)} {nVerts}\n")
+        f.write(f"{len(cells)} {len(walls)} {len(verts)}\n")
         for idx, (c1, c2, v1, v2) in enumerate(walls):
             f.write(f" {idx} {c1} {c2} {v1} {v2}\n")
         f.write(" \n")
-        f.write(f" {nVerts} 2\n")
+        f.write(f" {len(verts)} 2\n")
         for (x, y) in verts:
             f.write(f"{x:.6f} {y:.6f}\n")
         # 4 wall variables: Pij Pji Dij Dij_mirror, all 0 at t=0 (as in VirtualLeaf)
@@ -248,23 +343,9 @@ def create_rectangle(tissue, outputName, dx=1.0, dy=1.0):
             (x1, y1), (x2, y2) = verts[v1], verts[v2]
             rest = math.hypot(x2 - x1, y2 - y1)
             f.write(f"{rest:.6f} 0.0 0.0 0.0 0.0\n")
-        f.write(f"\n{nCells} 5\n")
-        for r in range(nRows):
-            for c in range(nCols):
-                is_source = (r == nRows - 1) and c in col_to_cluster
-                is_sink = sink_base and r == 0
-                cell_type = 1 if is_source else (2 if is_sink else 0)
-                if is_source:
-                    z = zone_z[col_to_cluster[c]]
-                elif is_boundary(r, c):
-                    z = z_off
-                else:
-                    z = 0.0   # interior cells: Z is not used
-                f.write(f"{volume_init} {cell_type} {z} 0.0 0.0\n")
-
-    print(f"Written {outputName}: {nRows}x{nCols} cells, {len(walls)} walls, {nVerts} vertices")
-    print(f"  Source clusters (top row, cols): {sources}, Z at t=0: {zone_z}")
-    print(f"  Sink: {'base row' if sink_base else 'none'}; growth: {'on' if tissue['growth'] else 'off'}")
+        f.write(f"\n{len(cells)} 5\n")
+        for cell_type, z, volume in cells:
+            f.write(f"{volume} {cell_type} {z} 0.0 0.0\n")
 
 
 # ---------------------------------------------------------------- model and solver
@@ -333,6 +414,8 @@ def main(argv=None):
     ap.add_argument("--outdir", default=HERE, help="folder to write the files to (default: this folder)")
     ap.add_argument("--show", action="store_true", help="print every setting after changes, then stop")
     args = ap.parse_args(argv)
+    if not os.path.exists(args.params) and os.path.exists(os.path.join(HERE, args.params)):
+        args.params = os.path.join(HERE, args.params)   # e.g. --params params_semicircle.toml from anywhere
 
     try:
         settings = load_settings(args.params)
@@ -349,7 +432,8 @@ def main(argv=None):
     for line in changed:
         print(f"  changed {line}")
 
-    create_rectangle(settings["tissue"], os.path.join(args.outdir, "patpd_leaf.init"))
+    create = create_semicircle if settings["tissue"]["shape"] == "semicircle" else create_rectangle
+    create(settings["tissue"], os.path.join(args.outdir, "patpd_leaf.init"))
     with open(os.path.join(args.outdir, "patpd_leaf.model"), "w", encoding="utf-8", newline="\n") as f:
         f.write(model_text(settings))
     print("Written patpd_leaf.model")

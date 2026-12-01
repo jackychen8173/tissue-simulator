@@ -21,6 +21,17 @@ Each run gets its own folder, `results/<name>/`, holding the input files, `param
 
 Settings can be named alone (`aux1decay`) or with their section (`auxin.aux1decay`). Values use TOML syntax: `0.05`, `1e-3`, `true`, `zone_z=[0,0,0,0,0]`. A misspelt name or a wrong type stops before anything runs.
 
+### Semicircle leaf
+
+`params_semicircle.toml` puts the same model on the half-disc leaf of `../semicircle_leaf2/results/2026-10-02_pinpd_t300_semicircle_ythresh`: 10 rings × 50 cells, 5 single-cell sources on the arc, sink = ring 0 plus the cells along both straight edges (92 cells), with growth and division on. The tissue is identical to that run's. The VirtualLeaf values run about 10 times slower than the old model, so this file uses t = 3000, sources switching on at t = 0, 500 and 1000 (old: 0, 50, 100), and growth rates a tenth of the old ones.
+
+```bash
+bash run.sh semi --params params_semicircle.toml
+bash sweep.sh -j semi aux1decay=0.5,0.05 --params params_semicircle.toml
+```
+
+`shape = "semicircle"` works in any settings file: `rows` is then the number of rings and `cols` the number of cells around the arc.
+
 `python3 generate_patpd.py` with no folder writes `patpd_leaf.init/.model/.solver` here, for running the simulator by hand.
 
 A run to t = 3000 on the 40×12 tissue takes about 3 to 9 minutes. Time steps are small because the sink removes auxin at rate 100.
@@ -89,6 +100,6 @@ Walls between two boundary cells of different type don't change (no PD or PIN ch
 ## Differences from VirtualLeaf
 
 - **Sources.** Source clusters on the top row start at Z = −0.1, −0.05, 0, −0.05, −0.1 (left to right). They switch on at t = 1000, 500, 0, 500 and 1000. Every other boundary cell starts at Z = −10 and never switches on in a run.
-- **Sink.** The VirtualLeaf sink formula is applied once per base-row cell. VirtualLeaf applies it per sink wall. Set `SINK_BASE = False` for no sink, like the Monocots leaf files.
-- **Growth.** Off by default (`GROWTH = False`). VirtualLeaf grows cells by target area, which this simulator doesn't have. Turning growth on uses this repo's mechanical growth, whose rates were tuned for the old model's much faster time scale.
+- **Sink.** The VirtualLeaf sink formula is applied once per base-row cell. VirtualLeaf applies it per sink wall. Set `sink_base = false` for no sink, like the Monocots leaf files.
+- **Growth.** Off in `params.toml` (`growth = false`), on in `params_semicircle.toml`. VirtualLeaf grows cells by target area, which this simulator doesn't have. Turning growth on uses this repo's mechanical growth, whose rates were tuned for the old model's much faster time scale.
 - **Starting values.** Everything starts at 0, as in the VirtualLeaf leaf files.

@@ -1,0 +1,79 @@
+# The VirtualLeaf PATPD model on the half-disc leaf of the 2026-10-02 run
+# semicircle_leaf2/results/2026-10-02_pinpd_t300_semicircle_ythresh:
+# same tissue, sources, sink and growth, with the VirtualLeaf chemistry.
+#
+#   bash run.sh <name> --params params_semicircle.toml
+#   bash run.sh <name> --params params_semicircle.toml aux1decay=0.05
+#
+# Time scale: the VirtualLeaf values run about 10 times slower than the old model,
+# so t_end is 3000 (the old run used 300), the sources switch on at t = 0, 500 and
+# 1000 (old run: 0, 50, 100), and every growth rate is a tenth of the old one, so
+# the leaf grows by the same amount over the run.
+
+[run]
+t_end = 3000           # simulated time units
+n_print = 150          # frames written (one every 20 time units), as in the old run
+step = 0.5             # RK5 starting step size
+tolerance = 1e-4       # RK5 error tolerance
+
+[tissue]
+shape = "semicircle"   # half-disc leaf: rows = rings out from the flat base, cols = cells around the arc
+rows = 10              # rings (the old run: nRings = 10)
+cols = 50              # cells around the arc (the old run: nCols = 50)
+n_sources = 5          # source clusters spread evenly along the outer ring (the arc)
+source_width = 1       # cells per source cluster
+# Z at t = 0 for each source cluster, left to right (needs n_sources values).
+# Z rises at aux_cons per time unit and a source makes auxin once Z > f,
+# so with aux_cons = 1e-4: 0 = on at once, -0.05 = on at t = 500, -0.1 = on at t = 1000.
+zone_z = [-0.1, -0.05, 0.0, -0.05, -0.1]
+z_off = -10.0          # Z of every other boundary cell (VirtualLeaf's "inactive" value)
+sink_base = true       # sink = ring 0 plus the cells along both straight edges (old "ythresh" rule)
+growth = true          # grow and divide, as in the old run
+
+[transport]            # VirtualLeaf: "Auxin transport and PIN1 dynamics"
+D = 0.8                # PD diffusion, D[0]
+transport = 1.0        # PIN pump strength T
+c = 1.2                # T is divided by c on boundary-to-interior walls
+ka = 1.0               # pump saturation
+leaf_tip_source = 0.01         # auxin added in sink cells
+sam_auxin_breakdown = 100.0    # auxin removal in sink cells
+pin_breakdown_internal = 100.0 # PIN removal in sink cells
+
+[pd]                   # plasmodesmata: dDij/dt = van3prod*phi^2 + van3autokat*|phi| + van3sat + sam_auxin*mean(A) - k2van3*Dij
+van3prod = 1e-4        # alpha: opening by flow squared
+van3autokat = 0.0      # opening by |flow|
+van3sat = 0.03         # beta: constant opening
+sam_auxin = 0.0        # opening by mean auxin of the two cells
+k2van3 = 0.05          # gamma: closing
+k2_ceiling = 100.0     # k[2]: PD stop changing once Dij reaches this
+
+[auxin]
+aux1prod = 30.0        # production in source cells: aux1prod * Z (when Z > f)
+aux1prodmeso = 0.0     # production in interior cells
+aux1decay = 0.5        # breakdown everywhere
+aux_cons = 1e-4        # Z rise per time unit in boundary cells
+f = 0.0                # Z threshold for auxin production
+
+[pin]
+pin_prod = 0.005       # PIN made in the cell, per unit auxin
+pin_breakdown = 0.01   # PIN broken down in the cell
+k1 = 0.004             # PIN placed toward the neighbour with more auxin (UTG): rate
+r = 100.0              # UTG receptor maximum
+kr = 100.0             # UTG receptor half-saturation
+km = 1.0               # UTG PIN half-saturation
+kap = 1.0              # PIN placed along the flow (WTF): PIN half-saturation
+e = 5e-5               # WTF flow-squared term
+d = 0.004              # WTF flow term
+k2 = 0.004             # PIN taken off the wall
+k3 = 0.0               # k[3]: constant PIN placement
+
+[options]
+abs_mode = 0           # 0 = real |phi|; 1 = whole-number |phi| (|phi| < 1 counts as 0)
+
+[growth]               # the old run's rates divided by 10 (its time scale was 10 times faster)
+k_growth_x = 0.0001    # old 0.001
+k_growth_y = 0.0004    # old 0.004
+k_growth_wall = 0.0048 # old 0.048
+K_spring = 0.001       # old 0.01
+K_adh = 1.0            # unchanged (not a rate)
+V_threshold = 1.5      # unchanged: a cell divides above this size

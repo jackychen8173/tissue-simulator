@@ -15,7 +15,8 @@ step = 0.5             # RK5 starting step size
 tolerance = 1e-4       # RK5 error tolerance
 
 [tissue]
-rows = 40              # rows of cells; row 0 is the leaf base, the top row holds the sources
+shape = "rectangle"    # "rectangle" or "semicircle" (half-disc leaf; see params_semicircle.toml)
+rows = 40             # rows of cells; row 0 is the leaf base, the top row holds the sources
 cols = 12              # columns of cells
 n_sources = 5          # source clusters spread evenly along the top row
 source_width = 1       # columns per source cluster
