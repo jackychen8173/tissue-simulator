@@ -66,8 +66,12 @@ import sys
 
 try:
     import tomllib
-except ModuleNotFoundError:  # Python < 3.11
-    sys.exit("generate_patpd.py needs Python 3.11 or newer (for tomllib).")
+except ModuleNotFoundError:  # Python < 3.11: tomli is the same parser as a package
+    try:
+        import tomli as tomllib
+    except ModuleNotFoundError:
+        sys.exit("generate_patpd.py needs Python 3.11 or newer, or the tomli package:\n"
+                 "  sudo apt install python3-tomli   (or: pip install tomli)")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_PARAMS = os.path.join(HERE, "params.toml")

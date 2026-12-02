@@ -6,7 +6,7 @@ The equations come straight from `VirtualLeaf2021-main/src/Models/PATPD/PATPD.cp
 
 ## Build
 
-Follow Installation in the [main README](../../../README.md): on Ubuntu or WSL, `sudo apt install build-essential git python3 libboost-all-dev`, then `cd src && make`. The scripts here need Python 3.11 or newer.
+Follow Installation in the [main README](../../../README.md): on Ubuntu or WSL, `sudo apt install build-essential git python3 libboost-all-dev`, then `cd src && make`. The scripts here need Python 3.11 or newer; on older systems such as Ubuntu 22.04 also run `sudo apt install python3-tomli`.
 
 ## Run and tune
 
