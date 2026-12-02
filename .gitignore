@@ -34,3 +34,5 @@ src/tags
 .vscode/settings.json
 *.info
 *.gcno
+# Simulation runs (large VTK output; each run folder is made by run.sh)
+examples/tutorials/patpd_virtualleaf/results/
