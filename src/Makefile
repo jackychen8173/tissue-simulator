@@ -83,12 +83,15 @@ INITMANIP = ../bin/manipulateInit
 all: $(SIMULATOR) $(CONVERTER) $(INITMANIP)
 
 $(SIMULATOR): $(OBJS) $(SIM_OBJ)
+	@mkdir -p ../bin
 	$(CXX) $(SIM_OBJ) $(OBJS) $(LDFLAGS) -o $(SIMULATOR) 
 
 $(CONVERTER): $(OBJS) $(CONV_OBJ)
+	@mkdir -p ../bin
 	$(CXX) $(CONV_OBJ) $(OBJS) $(LDFLAGS) -o $(CONVERTER) 
 
 $(INITMANIP): $(OBJS) $(INITMANIP_OBJ)
+	@mkdir -p ../bin
 	$(CXX) $(INITMANIP_OBJ) $(OBJS) $(LDFLAGS) -o $(INITMANIP) 
 
 $(SIM_OBJ) : $(SIM_SRC)

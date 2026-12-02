@@ -4,6 +4,10 @@ This folder runs the professor's VirtualLeaf **PATPD** model (PIN + plasmodesmat
 
 The equations come straight from `VirtualLeaf2021-main/src/Models/PATPD/PATPD.cpp` and are implemented as one reaction, `VirtualLeaf::PATPD` ([src/patpd.h](../../../src/patpd.h), [src/patpd.cc](../../../src/patpd.cc)). Parameter names and values match the VirtualLeaf parameter dialog (and `data/leaves/Monocots/size1_v3_PATPD.xml`). The older model in `../semicircle_leaf2` is unchanged.
 
+## Build
+
+Follow Installation in the [main README](../../../README.md): on Ubuntu or WSL, `sudo apt install build-essential git python3 libboost-all-dev`, then `cd src && make`. The scripts here need Python 3.11 or newer.
+
 ## Run and tune
 
 Every setting (model parameters, tissue size, sources, run length) is in **`params.toml`**, with a comment on each. Run from WSL in this folder:
