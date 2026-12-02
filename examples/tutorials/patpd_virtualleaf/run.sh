@@ -49,5 +49,6 @@ START=$(date +%s)
     exit 1
 }
 mv vtk/* . && rmdir vtk
+bash "$SCRIPT_DIR/split_pvd.sh" .
 
-echo "=== Done in $(( $(date +%s) - START )) s. Open results/$NAME/tissue.pvd in ParaView. ==="
+echo "=== Done in $(( $(date +%s) - START )) s. Open results/$NAME/cells.pvd (or walls.pvd) in ParaView. ==="

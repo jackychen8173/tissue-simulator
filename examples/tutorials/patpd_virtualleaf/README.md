@@ -17,7 +17,7 @@ bash sweep.sh -j decay aux1decay=0.5,0.1,0.05   # the same, all at once
 python3 generate_patpd.py --show aux1decay=0.05 # print every setting, write nothing
 ```
 
-Each run gets its own folder, `results/<name>/`, holding the input files, `params_used.toml` (the exact settings, with any command-line changes listed at the top), `run.log`, and the VTK frames. Open `tissue.pvd` in ParaView. `run.sh` refuses a name that already exists, so earlier runs are never overwritten. Sweep folders are named `<name>_<setting>-<value>`.
+Each run gets its own folder, `results/<name>/`, holding the input files, `params_used.toml` (the exact settings, with any command-line changes listed at the top), `run.log`, and the VTK frames. In ParaView open `cells.pvd` (auxin, PIN in the cell) or `walls.pvd` (PIN on walls, plasmodesmata): each is one item with every time step, so Play runs through the whole run. `run.sh` writes them with `split_pvd.sh`; for an older run folder, `bash split_pvd.sh results/<name>`. `tissue.pvd` (the simulator's own index) puts cells and walls in one item and leaves out the last frame. `run.sh` refuses a name that already exists, so earlier runs are never overwritten. Sweep folders are named `<name>_<setting>-<value>`.
 
 Settings can be named alone (`aux1decay`) or with their section (`auxin.aux1decay`). Values use TOML syntax: `0.05`, `1e-3`, `true`, `zone_z=[0,0,0,0,0]`. A misspelt name or a wrong type stops before anything runs.
 
